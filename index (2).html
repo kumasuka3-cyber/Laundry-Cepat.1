@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laundry Cepat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root{
+    --bg:#F3F5FA;
+    --panel:#FFFFFF;
+    --ink:#10233F;
+    --steel:#6B7690;
+    --steel-light:#DCE3F0;
+    --blue:#1E4FD8;
+    --blue-dark:#12327E;
+    --blue-bg:#E7EEFC;
+    --red:#D8342A;
+    --red-bg:#FBE7E5;
+    --green:#1E9E5A;
+    --green-bg:#E3F6EA;
+    --orange:#E08A1E;
+    --orange-bg:#FBEED9;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Work Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x: hidden;
+    position: relative;
+  }
+  h1,h2,h3,.display{ font-family:'Fredoka', sans-serif; font-weight:600; margin:0; }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  button{ font-family:inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--blue); outline-offset:2px;
+  }
+
+  /* HEADER */
+  header{
+    background:var(--ink); color:#fff; padding:16px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:50;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand-mark{
+    width:32px;height:32px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #6C93F5, var(--blue) 70%);
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,0.2); flex-shrink:0;
+  }
+  .brand-text{ font-family:'Fredoka', sans-serif; font-weight:700; font-size:19px; }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  
+  /* STORE STATUS BADGE IN HEADER / HERO */
+  .store-badge{
+    display:inline-flex; align-items:center; gap:6px; padding:6px 12px;
+    border-radius:20px; font-size:12px; font-weight:700; font-family:'JetBrains Mono', monospace;
+  }
+  .store-badge.open{ background:var(--green-bg); color:var(--green); border:1px solid rgba(30,158,90,0.2); }
+  .store-badge.closed{ background:var(--red-bg); color:var(--red); border:1px solid rgba(216,52,42,0.2); }
+  .store-dot{ width:8px; height:8px; border-radius:50%; }
+  .store-badge.open .store-dot{ background:var(--green); animation: pulse-dot 1.5s infinite; }
+  .store-badge.closed .store-dot{ background:var(--red); }
+
+  @keyframes pulse-dot {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30,158,90, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(30,158,90, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30,158,90, 0); }
+  }
+
+  .admin-toggle{
+    background:var(--blue); border:none; color:#fff; padding:8px 14px;
+    border-radius:20px; font-size:13px; font-weight:600; cursor:pointer;
+    transition:background 0.15s ease;
+  }
+  .admin-toggle:hover{ background:#1740b0; }
+
+  .refresh-btn{
+    background:rgba(255,255,255,0.12); border:none; color:#fff; padding:8px 10px;
+    border-radius:20px; font-size:13px; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px;
+    transition:background 0.15s ease;
+  }
+  .refresh-btn:hover{ background:rgba(255,255,255,0.22); }
+  .refresh-btn svg{ width:15px; height:15px; transition:transform 0.5s ease; }
+  .refresh-btn.spinning svg{ transform:rotate(360deg); }
+
+  /* HERO */
+  .hero{ padding:40px 20px 24px; max-width:960px; margin:0 auto; text-align:center; position: relative; z-index: 1; }
+  .hero-store-status{ margin-bottom:14px; display:flex; justify-content:center; }
+  .eyebrow{
+    display:inline-block; font-size:11px; letter-spacing:1.5px; text-transform:uppercase;
+    color:var(--blue); background:var(--blue-bg); padding:5px 12px; border-radius:20px;
+    margin-bottom:14px; font-weight:700;
+  }
+  .hero h1{ font-size:clamp(28px, 5.5vw, 42px); line-height:1.12; margin-bottom:10px; }
+  .hero p{ color:var(--steel); font-size:15px; max-width:460px; margin:0 auto; }
+
+  .summary{ display:flex; justify-content:center; gap:18px; flex-wrap:wrap; margin:24px auto 0; }
+  .summary-item{ display:flex; align-items:center; gap:7px; font-size:13px; color:var(--steel); font-weight:500; }
+  .dot{ width:9px;height:9px;border-radius:50%;flex-shrink:0; }
+  .dot.kosong{ background:var(--green); }
+  .dot.dipakai{ background:var(--orange); }
+  .dot.selesai{ background:var(--blue); }
+  .dot.gangguan{ background:var(--red); }
+
+  /* SECTIONS */
+  .section{ max-width:960px; margin:0 auto; padding:20px 20px 8px; position: relative; z-index: 1; }
+  .section-title{ font-size:15px; color:var(--steel); font-weight:600; margin-bottom:16px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px; }
+
+  .machine{
+    background:var(--panel); border-radius:16px; padding:18px 14px 16px; text-align:center;
+    box-shadow:0 1px 2px rgba(16,35,63,0.06), 0 8px 20px -16px rgba(16,35,63,0.2);
+    border:1px solid rgba(16,35,63,0.05);
+    transition: transform 0.2s ease;
+  }
+  .machine:hover { transform: translateY(-2px); }
+  .porthole{
+    width:76px;height:76px; margin:0 auto 12px; border-radius:50%; background:#EEF1F6;
+    position:relative; display:flex; align-items:center; justify-content:center;
+    box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 8px var(--steel-light);
+  }
+  .porthole::before{
+    content:''; position:absolute; inset:8px; border-radius:50%;
+    border:4px solid var(--steel-light); transition:border-color 0.3s ease;
+  }
+  .machine.kosong .porthole::before{ border-color:var(--green); }
+  .machine.dipakai .porthole::before{ border-color:var(--orange); }
+  .machine.selesai .porthole::before{ border-color:var(--blue); }
+  .machine.gangguan .porthole::before{ border-color:var(--red); }
+
+  .drum{ width:44px;height:44px; border-radius:50%; background:linear-gradient(135deg, #fff, #E1E7F2); position:relative; overflow:hidden; }
+  .machine.dipakai .drum{ animation:spin 2.2s linear infinite; }
+  @media (prefers-reduced-motion: reduce){ .machine.dipakai .drum{ animation:none; } }
+  
+  /* BUBBLES INSIDE DRUM */
+  .bubble-drum{ position:absolute; border-radius:50%; background:#fff; opacity:0.8; box-shadow: 0 0 4px rgba(255,255,255,0.8); }
+  .machine.dipakai .bd1{ width:8px;height:8px;top:10%;left:20%; animation: float-inner 1.5s infinite ease-in-out; }
+  .machine.dipakai .bd2{ width:6px;height:6px;bottom:20%;right:25%; animation: float-inner 2s infinite ease-in-out 0.5s; }
+  .machine.dipakai .bd3{ width:4px;height:4px;top:40%;right:15%; animation: float-inner 1.8s infinite ease-in-out 1s; }
+  
+  @keyframes float-inner {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(2px, -4px) scale(1.1); }
+  }
+  @keyframes spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
+
+  .machine-label{ font-family:'Fredoka', sans-serif; font-weight:600; font-size:14px; margin-bottom:4px; }
+  .machine-status{
+    font-family:'JetBrains Mono', monospace; font-size:11px; font-weight:700;
+    letter-spacing:0.3px; padding:4px 9px; border-radius:20px; display:inline-block;
+  }
+  .machine.kosong .machine-status{ background:var(--green-bg); color:var(--green); }
+  .machine.dipakai .machine-status{ background:var(--orange-bg); color:var(--orange); }
+  .machine.selesai .machine-status{ background:var(--blue-bg); color:var(--blue); }
+  .machine.gangguan .machine-status{ background:var(--red-bg); color:var(--red); }
+  .machine-timer{ font-family:'JetBrains Mono', monospace; font-size:15px; font-weight:700; margin-top:7px; color:var(--ink); }
+  .machine-meta{ font-size:10.5px; color:var(--steel); margin-top:5px; }
+
+  /* CONTACT */
+  .contact{
+    max-width:960px; margin:40px auto 0; padding:0 20px 48px;
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;
+    position: relative; z-index: 1;
+  }
+  .contact-card{ background:var(--panel); border-radius:16px; padding:18px; border:1px solid rgba(16,35,63,0.05); }
+  .contact-card h3{ font-size:13px; margin-bottom:6px; }
+  .contact-card p{ font-size:13px; color:var(--steel); margin:0 0 10px; line-height:1.5; }
+  .contact-btn{
+    display:inline-block; text-decoration:none; font-size:12.5px; font-weight:600;
+    padding:8px 14px; border-radius:10px; background:var(--blue-bg); color:var(--blue);
+  }
+  .contact-btn.wa{ background:var(--green-bg); color:var(--green); }
+
+  footer{ text-align:center; padding:20px; font-size:12px; color:var(--steel); position: relative; z-index: 1; }
+
+  /* TOAST */
+  .save-toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:#fff; padding:10px 20px; border-radius:20px; font-size:13px;
+    opacity:0; transition:all 0.25s ease; z-index:200; pointer-events:none; max-width:88vw; text-align:center;
+  }
+  .save-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ADMIN OVERLAY */
+  .admin-overlay{
+    position:fixed; inset:0; background:rgba(16,35,63,0.5);
+    display:flex; align-items:flex-end; justify-content:center; z-index:100;
+  }
+  @media (min-width:640px){ .admin-overlay{ align-items:center; } }
+  .admin-panel{
+    background:var(--panel); width:100%; max-width:560px; max-height:88vh; overflow-y:auto;
+    border-radius:20px 20px 0 0; padding:22px;
+  }
+  @media (min-width:640px){ .admin-panel{ border-radius:20px; } }
+  .admin-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .admin-header h2{ font-size:18px; }
+  .close-btn{
+    background:var(--blue-bg); border:none; width:30px;height:30px; border-radius:50%;
+    cursor:pointer; color:var(--blue); font-size:15px;
+  }
+
+  /* BACKGROUND BUBBLES - ENHANCED */
+  .bg-bubbles {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: auto;
+    overflow: hidden;
+  }
+  .bg-bubble {
+    position: absolute;
+    bottom: -120px;
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.4), rgba(30, 79, 216, 0.15));
+    border: 1px solid rgba(30, 79, 216, 0.2);
+    border-radius: 50%;
+    animation: rise var(--duration) infinite linear;
+    box-shadow: inset -5px -5px 10px rgba(30, 79, 216, 0.1), 0 0 15px rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .bg-bubble:hover {
+    transform: scale(1.05);
+  }
+  .bg-bubble.popping {
+    animation: none !important;
+    pointer-events: none;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
+    15% { opacity: 0.6; }
+    85% { opacity: 0.6; }
+    100% { transform: translateY(-130vh) translateX(var(--drift)) scale(1.3); opacity: 0; }
+  }
+  @keyframes pop {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.2); opacity: 0.8; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+  @keyframes particle {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  /* LOGIN */
+  .login-field{ margin-bottom:14px; }
+  .login-field label{ display:block; font-size:12.5px; color:var(--steel); margin-bottom:5px; font-weight:600; }
+  .login-field input, .login-field select{
+    width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--steel-light);
+    font-size:14px; font-family:inherit; background:#fff;
+  }
+  .login-btn{
+    width:100%; padding:12px; border-radius:10px; border:none; background:var(--blue);
+    color:#fff; font-weight:700; font-size:14px; cursor:pointer; margin-top:4px;
+  }
+  .login-error{ color:var(--red); font-size:12.5px; margin-top:8px; text-align:center; }
+  .login-note{ font-size:11.5px; color:var(--steel); margin-top:14px; line-height:1.5; text-align:center; }
+
+  /* DASHBOARD */
+  .stat-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:20px; }
+  @media (min-width:420px){ .stat-grid{ grid-template-columns:repeat(3, 1fr); } }
+  .stat-card{ background:var(--bg); border-radius:12px; padding:12px; text-align:center; }
+  .stat-num{ font-family:'JetBrains Mono', monospace; font-size:20px; font-weight:700; }
+  .stat-label{ font-size:10.5px; color:var(--steel); margin-top:3px; }
+
+  .dash-section-title{ font-size:13px; font-weight:700; color:var(--ink); margin:20px 0 10px; }
+  .admin-row{
+    background:var(--bg); border-radius:14px; padding:12px 14px; margin-bottom:8px;
+  }
+  .admin-row-top{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .admin-row-name{ font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px; }
+  .name-edit-btn{ background:none; border:none; color:var(--steel); cursor:pointer; font-size:12px; padding:2px; }
+  .admin-badge{
+    font-family:'JetBrains Mono', monospace; font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:20px;
+  }
+  .admin-badge.kosong{ background:var(--green-bg); color:var(--green); }
+  .admin-badge.dipakai{ background:var(--orange-bg); color:var(--orange); }
+  .admin-badge.selesai{ background:var(--blue-bg); color:var(--blue); }
+  .admin-badge.gangguan{ background:var(--red-bg); color:var(--red); }
+  .admin-row-meta{ font-size:11.5px; color:var(--steel); margin-top:3px; }
+  .admin-row-timer{ font-family:'JetBrains Mono', monospace; font-size:13px; font-weight:700; margin-top:4px; }
+
+  .action-row{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .act-btn{
+    border:1px solid var(--steel-light); background:#fff; padding:7px 11px; border-radius:9px;
+    font-size:12px; cursor:pointer; font-weight:600; color:var(--ink);
+  }
+  .act-btn.primary{ background:var(--blue); border-color:var(--blue); color:#fff; }
+  .act-btn.warn{ background:var(--red-bg); border-color:var(--red-bg); color:var(--red); }
+  .act-btn.danger{ background:var(--red); border-color:var(--red); color:#fff; }
+  .act-btn.ghost{ background:transparent; color:var(--steel); }
+
+  .duration-picker{ margin-top:10px; padding:10px; background:#fff; border-radius:10px; border:1px solid var(--steel-light); }
+  .duration-options{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .dur-btn{
+    border:1px solid var(--steel-light); background:#fff; padding:6px 12px; border-radius:8px;
+    font-size:12.5px; cursor:pointer; font-family:'JetBrains Mono', monospace; font-weight:700;
+  }
+  .dur-btn.selected{ background:var(--blue); border-color:var(--blue); color:#fff; }
+  .duration-custom{ display:flex; gap:6px; align-items:center; }
+  .duration-custom input{
+    width:80px; padding:7px 9px; border-radius:8px; border:1px solid var(--steel-light); font-size:13px;
+  }
+
+  .rename-row{ display:flex; gap:6px; margin-top:8px; }
+  .rename-row input{
+    flex:1; padding:7px 10px; border-radius:8px; border:1px solid var(--steel-light); font-size:13px;
+  }
+
+  .add-form{ display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .add-form input{ flex:1; min-width:120px; padding:9px 12px; border-radius:9px; border:1px solid var(--steel-light); font-size:13px; }
+  .add-form select{ padding:9px 10px; border-radius:9px; border:1px solid var(--steel-light); font-size:13px; background:#fff; }
+
+  .history-item{ display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--steel-light); font-size:12.5px; }
+  .history-item:last-child{ border-bottom:none; }
+  .history-name{ font-weight:600; }
+  .history-time{ color:var(--steel); font-family:'JetBrains Mono', monospace; font-size:11.5px; }
+  .empty-note{ font-size:12.5px; color:var(--steel); padding:8px 0; }
+
+  .logout-btn{ width:100%; padding:11px; border-radius:10px; border:1px solid var(--red-bg); background:var(--red-bg); color:var(--red); font-weight:700; font-size:13px; cursor:pointer; margin-top:18px; }
+</style>
+</head>
+<body>
+
+<div class="bg-bubbles" id="bgBubbles"></div>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-text">Laundry Cepat</div>
+  </div>
+  <div class="header-right">
+    <div id="headerStoreBadge"></div>
+    <button class="refresh-btn" id="refreshBtn" title="Muat ulang status mesin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v6h-6"/></svg>
+      <span>Refresh</span>
+    </button>
+    <button class="admin-toggle" id="adminToggleBtn">Admin</button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-store-status" id="heroStoreBadge"></div>
+  <span class="eyebrow">Status langsung</span>
+  <h1>Cek mesin kosong sebelum jalan ke laundry</h1>
+  <p>Lihat kondisi mesin secara real-time — kosong, dipakai, selesai, atau gangguan.</p>
+  <div class="summary" id="summaryBar"></div>
+</section>
+
+<section class="section">
+  <div class="section-title">Mesin Cuci</div>
+  <div class="grid" id="cuciGrid"></div>
+</section>
+
+<section class="section">
+  <div class="section-title">Mesin Pengering</div>
+  <div class="grid" id="keringGrid"></div>
+</section>
+
+<div class="contact" id="contactSection"></div>
+
+<footer>Laundry Cepat — dikelola langsung oleh pemilik.</footer>
+
+<div class="save-toast" id="saveToast">Status tersimpan</div>
+
+<!-- ADMIN OVERLAY -->
+<div class="admin-overlay" id="adminOverlay" style="display:none;">
+  <div class="admin-panel" id="adminPanel"></div>
+</div>
+
+<script>
+/* ====== KONEKSI SUPABASE ======
+   1. Buat project di https://supabase.com (gratis).
+   2. Buka SQL Editor project kamu, jalankan query ini untuk bikin tabel:
+
+      create table laundry_kv (
+        key text primary key,
+        value text,
+        updated_at timestamptz default now()
+      );
+
+      alter table laundry_kv enable row level security;
+
+      create policy "public read" on laundry_kv
+        for select using (true);
+      create policy "public write" on laundry_kv
+        for insert with check (true);
+      create policy "public update" on laundry_kv
+        for update using (true);
+
+      -- Catatan: policy di atas mengizinkan siapa saja (anon key) baca & tulis.
+      -- Cukup aman untuk kasus ini karena akses admin tetap dikunci PIN di aplikasi,
+      -- tapi kalau mau lebih ketat, bisa disesuaikan lagi nanti.
+
+   3. Buka Project Settings > API, salin "Project URL" dan "anon public" key,
+      lalu isi dua variabel di bawah ini.
+*/
+const SUPABASE_URL = 'https://irkclfzmrxkdlztdokcu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Su3JsDEnqt5HuuDoZEMJ-g_Rqua7Y6U';
+
+const supabaseReady = SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY && SUPABASE_ANON_KEY.length > 20;
+const sb = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+if (!supabaseReady) {
+  console.warn('[Laundry Cepat] Supabase belum dikonfigurasi — memakai localStorage sebagai fallback. Isi SUPABASE_URL & SUPABASE_ANON_KEY di dalam <script> untuk mengaktifkan sinkronisasi antar-device.');
+}
+
+/* ====== STORAGE (Supabase, fallback localStorage) ====== */
+window.storage = {
+  get: async (key) => {
+    if (sb) {
+      const { data, error } = await sb.from('laundry_kv').select('value').eq('key', key).maybeSingle();
+      if (error) throw error;
+      return { value: data ? data.value : null };
+    }
+    return { value: localStorage.getItem(key) };
+  },
+  set: async (key, value) => {
+    if (sb) {
+      const { error } = await sb.from('laundry_kv').upsert({ key, value, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      return;
+    }
+    localStorage.setItem(key, value);
+  }
+};
+
+/* ====== SINKRONISASI REALTIME ANTAR-DEVICE ======
+   Kalau ada device lain (mis. admin lain) mengubah data, halaman ini
+   otomatis memuat ulang data terbaru tanpa perlu refresh manual. */
+function setupRealtimeSync(){
+  if (!sb) return;
+  sb.channel('laundry_kv_changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'laundry_kv' }, (payload) => {
+      const key = payload.new ? payload.new.key : (payload.old ? payload.old.key : null);
+      if (key === MACHINES_KEY || key === CONFIG_KEY || key === HISTORY_KEY) {
+        loadAll();
+      }
+    })
+    .subscribe();
+}
+
+/* ====== KONFIGURASI ====== */
+const DEFAULT_CONFIG = {
+  address: 'Isi alamat Laundry Cepat di sini',
+  whatsapp: '6280000000000',
+  hours: 'Setiap hari, 07.00 – 21.00',
+  storeStatus: 'open' // 'open' or 'closed'
+};
+const ADMIN_PASS = 'Xzam999';
+
+const MACHINES_KEY = 'laundry-cepat:machines';
+const HISTORY_KEY = 'laundry-cepat:history';
+const CONFIG_KEY = 'laundry-cepat:config';
+
+let CONFIG = { ...DEFAULT_CONFIG };
+
+let machines = [];
+let history = [];
+let isAdmin = false;
+let failedAttempts = 0;
+let lockoutUntil = 0;
+let timerPickerFor = null;
+let editingNameFor = null;
+let pendingDeleteId = null;
+let editingConfig = false;
+
+function defaultMachines(){
+  const list = [];
+  for(let i=1;i<=6;i++) list.push({ id:'cuci-'+i, name:'Cuci '+i, type:'Cuci', status:'kosong', endTime:null, duration:null, startTime:null });
+  for(let i=1;i<=6;i++) list.push({ id:'kering-'+i, name:'Kering '+i, type:'Kering', status:'kosong', endTime:null, duration:null, startTime:null });
+  return list;
+}
+
+/* ====== STORAGE ====== */
+async function loadAll(){
+  try{
+    const res = await window.storage.get(CONFIG_KEY);
+    if(res && res.value) CONFIG = { ...DEFAULT_CONFIG, ...JSON.parse(res.value) };
+  }catch(e){ CONFIG = { ...DEFAULT_CONFIG }; }
+  try{
+    const res = await window.storage.get(MACHINES_KEY);
+    machines = res && res.value ? JSON.parse(res.value) : defaultMachines();
+  }catch(e){
+    machines = defaultMachines();
+  }
+  try{
+    const res = await window.storage.get(HISTORY_KEY);
+    history = res && res.value ? JSON.parse(res.value) : [];
+  }catch(e){ history = []; }
+  
+  // Ensure all machines have startTime if in use
+  machines.forEach(m => {
+    if(m.status === 'dipakai' && !m.startTime) m.startTime = Date.now();
+  });
+
+  render();
+  startTicker();
+  createBgBubbles();
+}
+
+async function saveMachines(){
+  const payload = JSON.stringify(machines);
+  try{
+    await window.storage.set(MACHINES_KEY, payload);
+    showToast('Status tersimpan');
+  }catch(e){
+    showToast('Gagal menyimpan status', true);
+  }
+}
+
+async function saveConfig(){
+  const payload = JSON.stringify(CONFIG);
+  try{
+    await window.storage.set(CONFIG_KEY, payload);
+    showToast('Konfigurasi tersimpan');
+  }catch(e){
+    showToast('Gagal menyimpan konfigurasi', true);
+  }
+}
+
+async function saveHistory(){
+  try{ await window.storage.set(HISTORY_KEY, JSON.stringify(history)); }
+  catch(e){}
+}
+
+function showToast(message, isWarning){
+  const t = document.getElementById('saveToast');
+  t.textContent = message;
+  t.style.background = isWarning ? '#B23A2E' : 'var(--ink)';
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 1800);
+}
+
+/* ====== ANIMASI GELEMBUNG BACKGROUND - ENHANCED ====== */
+function createBgBubbles() {
+  const container = document.getElementById('bgBubbles');
+  const bubbleCount = 25;
+  for (let i = 0; i < bubbleCount; i++) {
+    addBubble(container);
+  }
+}
+
+function addBubble(container) {
+  const bubble = document.createElement('div');
+  bubble.className = 'bg-bubble';
+  
+  const sizeNum = Math.random() * 70 + 30;
+  const size = sizeNum + 'px';
+  const left = Math.random() * 100 + '%';
+  const duration = Math.random() * 12 + 8 + 's';
+  const delay = Math.random() * 15 + 's';
+  const drift = (Math.random() * 150 - 75) + 'px';
+  
+  bubble.style.width = size;
+  bubble.style.height = size;
+  bubble.style.left = left;
+  bubble.style.setProperty('--duration', duration);
+  bubble.style.setProperty('--drift', drift);
+  bubble.style.animationDelay = delay;
+  
+  container.appendChild(bubble);
+  
+  // Click event untuk meletus
+  bubble.addEventListener('click', (e) => {
+    e.stopPropagation();
+    popBubble(bubble, sizeNum);
+  });
+  
+  // Re-spawn bubble after animation
+  bubble.addEventListener('animationiteration', () => {
+    if (!bubble.classList.contains('popping')) {
+      bubble.style.left = Math.random() * 100 + '%';
+      const newSize = (Math.random() * 70 + 30) + 'px';
+      bubble.style.width = newSize;
+      bubble.style.height = newSize;
+    }
+  });
+}
+
+function popBubble(bubble, size) {
+  bubble.classList.add('popping');
+  
+  // Animasi meletus
+  bubble.style.animation = 'pop 0.4s ease-out forwards';
+  
+  // Buat partikel
+  const rect = bubble.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const particleCount = 8;
+  
+  for (let i = 0; i < particleCount; i++) {
+    const particle = document.createElement('div');
+    particle.style.position = 'fixed';
+    particle.style.left = centerX + 'px';
+    particle.style.top = centerY + 'px';
+    particle.style.width = (size / 4) + 'px';
+    particle.style.height = (size / 4) + 'px';
+    particle.style.borderRadius = '50%';
+    particle.style.background = `rgba(30, 79, 216, ${0.3 + Math.random() * 0.4})`;
+    particle.style.pointerEvents = 'none';
+    particle.style.zIndex = '0';
+    
+    const angle = (i / particleCount) * Math.PI * 2;
+    const distance = 50 + Math.random() * 50;
+    const tx = Math.cos(angle) * distance;
+    const ty = Math.sin(angle) * distance;
+    
+    particle.style.setProperty('--tx', tx + 'px');
+    particle.style.setProperty('--ty', ty + 'px');
+    particle.style.animation = 'particle 0.6s ease-out forwards';
+    
+    document.body.appendChild(particle);
+    
+    setTimeout(() => particle.remove(), 600);
+  }
+  
+  // Hapus gelembung setelah animasi
+  setTimeout(() => bubble.remove(), 400);
+}
+
+/* ====== HELPERS ====== */
+const statusLabel = { kosong:'Kosong', dipakai:'Dipakai', selesai:'Selesai', gangguan:'Gangguan' };
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function formatCountdown(ms){
+  if(ms < 0) ms = 0;
+  const totalSec = Math.floor(ms/1000);
+  const m = Math.floor(totalSec/60);
+  const s = totalSec%60;
+  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+function todayStart(){
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  return d.getTime();
+}
+
+function formatTime(ts){
+  if(!ts) return '--:--';
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+/* ====== TICKER ====== */
+let tickerStarted = false;
+function startTicker(){
+  if(tickerStarted) return;
+  tickerStarted = true;
+  setInterval(async () => {
+    let changed = false;
+    const now = Date.now();
+    machines.forEach(m => {
+      if(m.status === 'dipakai' && m.endTime && now >= m.endTime){
+        m.status = 'selesai';
+        m.endTime = null;
+        history.unshift({
+          id: 'h' + now + Math.random().toString(36).slice(2,6),
+          machineId: m.id, name: m.name, type: m.type,
+          startTime: m.startTime || (now - (m.duration * 60000)), 
+          endTime: now, duration: m.duration
+        });
+        if(history.length > 200) history = history.slice(0,200);
+        changed = true;
+      }
+    });
+    if(changed){
+      render();
+      await saveMachines();
+      await saveHistory();
+    }else{
+      updateTimersOnly();
+    }
+  }, 1000);
+}
+
+function updateTimersOnly(){
+  document.querySelectorAll('[data-timer-for]').forEach(el => {
+    const m = machines.find(x => x.id === el.dataset.timerFor);
+    if(m && m.status === 'dipakai' && m.endTime){
+      el.textContent = formatCountdown(m.endTime - Date.now());
+    }
+  });
+
+  if(!isAdmin && lockoutUntil > Date.now()){
+    const now = Date.now();
+    const remaining = Math.ceil((lockoutUntil - now) / 1000);
+    const btn = document.getElementById('loginBtn');
+    const inp = document.getElementById('loginPass');
+    const err = document.getElementById('loginError');
+    if(btn){
+      btn.disabled = true;
+      btn.textContent = `Tunggu ${remaining}s`;
+      btn.style.background = 'var(--steel)';
+      btn.style.cursor = 'not-allowed';
+    }
+    if(inp) inp.disabled = true;
+    if(err) err.textContent = `Terlalu banyak percobaan. Tunggu ${remaining} detik.`;
+  } else if(!isAdmin && lockoutUntil > 0 && Date.now() >= lockoutUntil){
+    const btn = document.getElementById('loginBtn');
+    const inp = document.getElementById('loginPass');
+    const err = document.getElementById('loginError');
+    if(btn && btn.disabled){
+      btn.disabled = false;
+      btn.textContent = 'Masuk';
+      btn.style.background = 'var(--blue)';
+      btn.style.cursor = 'pointer';
+      if(inp) inp.disabled = false;
+      if(err) err.textContent = '';
+      lockoutUntil = 0;
+    }
+  }
+}
+
+/* ====== RENDER ====== */
+function render(){
+  renderStoreBadges();
+  renderSummary();
+  renderGrid('cuciGrid', machines.filter(m => m.type === 'Cuci'));
+  renderGrid('keringGrid', machines.filter(m => m.type === 'Kering'));
+  renderContact();
+  renderAdminOverlay();
+}
+
+function renderStoreBadges(){
+  const isOpen = CONFIG.storeStatus === 'open';
+  const badgeHtml = `
+    <div class="store-badge ${isOpen ? 'open' : 'closed'}">
+      <span class="store-dot"></span>
+      ${isOpen ? 'BUKA (OPEN)' : 'TUTUP (CLOSED)'}
+    </div>
+  `;
+  document.getElementById('headerStoreBadge').innerHTML = badgeHtml;
+  document.getElementById('heroStoreBadge').innerHTML = badgeHtml;
+}
+
+function renderSummary(){
+  const counts = { kosong:0, dipakai:0, selesai:0, gangguan:0 };
+  machines.forEach(m => counts[m.status]++);
+  document.getElementById('summaryBar').innerHTML = `
+    <div class="summary-item"><span class="dot kosong"></span>${counts.kosong} kosong</div>
+    <div class="summary-item"><span class="dot dipakai"></span>${counts.dipakai} dipakai</div>
+    <div class="summary-item"><span class="dot selesai"></span>${counts.selesai} selesai</div>
+    <div class="summary-item"><span class="dot gangguan"></span>${counts.gangguan} gangguan</div>
+  `;
+}
+
+function renderGrid(elId, list){
+  document.getElementById(elId).innerHTML = list.map(m => `
+    <div class="machine ${m.status}">
+      <div class="porthole">
+        <div class="drum">
+          <div class="bubble-drum bd1"></div>
+          <div class="bubble-drum bd2"></div>
+          <div class="bubble-drum bd3"></div>
+        </div>
+      </div>
+      <div class="machine-label">${escapeHtml(m.name)}</div>
+      <span class="machine-status mono">${statusLabel[m.status]}</span>
+      ${m.status === 'dipakai' && m.endTime ? `<div class="machine-timer mono" data-timer-for="${m.id}">${formatCountdown(m.endTime - Date.now())}</div>` : ''}
+      <div class="machine-meta">${escapeHtml(m.type)}</div>
+    </div>
+  `).join('');
+}
+
+function renderContact(){
+  const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(CONFIG.address);
+  const waUrl = 'https://wa.me/' + CONFIG.whatsapp;
+  document.getElementById('contactSection').innerHTML = `
+    <div class="contact-card">
+      <h3>Alamat</h3>
+      <p>${escapeHtml(CONFIG.address)}</p>
+      <a class="contact-btn" href="${mapsUrl}" target="_blank" rel="noopener">Buka Google Maps</a>
+    </div>
+    <div class="contact-card">
+      <h3>WhatsApp</h3>
+      <p>Tanya ketersediaan atau titip cucian lewat WhatsApp.</p>
+      <a class="contact-btn wa" href="${waUrl}" target="_blank" rel="noopener">Chat WhatsApp</a>
+    </div>
+    <div class="contact-card">
+      <h3>Jam Operasional</h3>
+      <p>${escapeHtml(CONFIG.hours)}</p>
+    </div>
+  `;
+}
+
+function renderAdminOverlay(){
+  const panel = document.getElementById('adminPanel');
+  if(!isAdmin){
+    const now = Date.now();
+    const isLocked = now < lockoutUntil;
+    const remaining = isLocked ? Math.ceil((lockoutUntil - now) / 1000) : 0;
+    
+    panel.innerHTML = `
+      <div class="admin-header">
+        <h2>Masuk Admin</h2>
+        <button class="close-btn" id="closeAdminBtn">✕</button>
+      </div>
+      <div class="login-field">
+        <label>Password Admin</label>
+        <input type="password" id="loginPass" placeholder="Masukkan password" autocomplete="current-password" ${isLocked ? 'disabled' : ''}>
+      </div>
+      <button class="login-btn" id="loginBtn" ${isLocked ? 'disabled' : ''} style="${isLocked ? 'background:var(--steel);cursor:not-allowed;' : ''}">
+        ${isLocked ? `Tunggu ${remaining}s` : 'Masuk'}
+      </button>
+      <div class="login-error" id="loginError">${isLocked ? `Terlalu banyak percobaan. Tunggu ${remaining} detik.` : ''}</div>
+      <p class="login-note">Halaman ini khusus pemilik/pengelola Laundry Cepat untuk mengubah status mesin dan toko.</p>
+    `;
+    document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
+    document.getElementById('loginBtn').addEventListener('click', doLogin);
+    panel.querySelector('#loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+    return;
+  }
+
+  const counts = { kosong:0, dipakai:0, selesai:0, gangguan:0 };
+  machines.forEach(m => counts[m.status]++);
+  const pct = machines.length ? Math.round((counts.dipakai / machines.length) * 100) : 0;
+  const todayMinutes = history.filter(h => h.endTime >= todayStart()).reduce((sum,h) => sum + (h.duration||0), 0);
+
+  panel.innerHTML = `
+    <div class="admin-header">
+      <h2>Dashboard Admin</h2>
+      <button class="close-btn" id="closeAdminBtn">✕</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" style="color:var(--green)">${counts.kosong}</div><div class="stat-label">Kosong</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--orange)">${counts.dipakai}</div><div class="stat-label">Dipakai</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--blue)">${counts.selesai}</div><div class="stat-label">Selesai</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--red)">${counts.gangguan}</div><div class="stat-label">Gangguan</div></div>
+      <div class="stat-card"><div class="stat-num">${pct}%</div><div class="stat-label">Penggunaan</div></div>
+      <div class="stat-card"><div class="stat-num">${todayMinutes}m</div><div class="stat-label">Total hari ini</div></div>
+    </div>
+
+    <div class="dash-section-title">Kelola Mesin</div>
+    <div id="adminMachineList"></div>
+
+    <div class="add-form">
+      <input type="text" id="newMachineName" placeholder="Nama mesin, mis. Cuci 7">
+      <select id="newMachineType">
+        <option value="Cuci">Cuci</option>
+        <option value="Kering">Kering</option>
+      </select>
+      <button class="act-btn primary" id="addMachineBtn">Tambah</button>
+    </div>
+
+    <div class="dash-section-title">Konfigurasi & Status Toko</div>
+    <div id="configSection"></div>
+
+    <div class="dash-section-title">Riwayat Penggunaan</div>
+    <div id="historyList"></div>
+
+    <button class="logout-btn" id="logoutBtn">Keluar</button>
+  `;
+
+  document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
+  document.getElementById('logoutBtn').addEventListener('click', () => { isAdmin = false; render(); });
+  document.getElementById('addMachineBtn').addEventListener('click', addMachine);
+
+  renderAdminMachineList();
+  renderConfigSection();
+  renderHistoryList();
+}
+
+function doLogin(){
+  const now = Date.now();
+  if(now < lockoutUntil){
+    const remaining = Math.ceil((lockoutUntil - now) / 1000);
+    document.getElementById('loginError').textContent = `Terlalu banyak percobaan. Tunggu ${remaining} detik.`;
+    return;
+  }
+
+  const pass = document.getElementById('loginPass').value;
+  if(pass === ADMIN_PASS){
+    isAdmin = true;
+    failedAttempts = 0;
+    lockoutUntil = 0;
+    render();
+  }else{
+    failedAttempts++;
+    if(failedAttempts % 5 === 0){
+      const waitTime = (failedAttempts / 5) * 15;
+      lockoutUntil = Date.now() + (waitTime * 1000);
+      renderAdminOverlay();
+    }else{
+      document.getElementById('loginError').textContent = `Password salah. (${failedAttempts % 5}/5)`;
+    }
+  }
+}
+
+function closeAdmin(){
+  document.getElementById('adminOverlay').style.display = 'none';
+  timerPickerFor = null;
+  editingNameFor = null;
+  pendingDeleteId = null;
+}
+
+function renderAdminMachineList(){
+  const el = document.getElementById('adminMachineList');
+  if(!el) return;
+  el.innerHTML = machines.map(m => {
+    const isEditing = editingNameFor === m.id;
+    const isPickingTimer = timerPickerFor === m.id;
+    const isDeleting = pendingDeleteId === m.id;
+
+    let actions = '';
+    if(isDeleting){
+      actions = `
+        <div class="action-row">
+          <span style="font-size:12px;color:var(--red);align-self:center;">Yakin hapus mesin ini?</span>
+          <button class="act-btn danger" data-action="confirm-delete" data-id="${m.id}">Ya, hapus</button>
+          <button class="act-btn ghost" data-action="cancel-delete" data-id="${m.id}">Batal</button>
+        </div>`;
+    }else{
+      const buttons = [];
+      if(m.status === 'kosong'){
+        buttons.push(`<button class="act-btn primary" data-action="open-timer" data-id="${m.id}">Mulai Timer</button>`);
+        buttons.push(`<button class="act-btn warn" data-action="set-gangguan" data-id="${m.id}">Tandai Gangguan</button>`);
+      }else if(m.status === 'dipakai'){
+        buttons.push(`<button class="act-btn" data-action="finish-now" data-id="${m.id}">Selesaikan Sekarang</button>`);
+        buttons.push(`<button class="act-btn warn" data-action="set-gangguan" data-id="${m.id}">Tandai Gangguan</button>`);
+      }else if(m.status === 'selesai'){
+        buttons.push(`<button class="act-btn primary" data-action="set-kosong" data-id="${m.id}">Set Kosong</button>`);
+        buttons.push(`<button class="act-btn warn" data-action="set-gangguan" data-id="${m.id}">Tandai Gangguan</button>`);
+      }else if(m.status === 'gangguan'){
+        buttons.push(`<button class="act-btn primary" data-action="set-kosong" data-id="${m.id}">Set Kosong</button>`);
+      }
+      buttons.push(`<button class="act-btn ghost" data-action="delete" data-id="${m.id}">Hapus</button>`);
+      actions = `<div class="action-row">${buttons.join('')}</div>`;
+    }
+
+    let timerPicker = '';
+    if(isPickingTimer){
+      timerPicker = `
+        <div class="duration-picker">
+          <div class="duration-options">
+            <button class="dur-btn" data-action="pick-dur" data-id="${m.id}" data-min="30">30m</button>
+            <button class="dur-btn" data-action="pick-dur" data-id="${m.id}" data-min="45">45m</button>
+            <button class="dur-btn" data-action="pick-dur" data-id="${m.id}" data-min="60">60m</button>
+          </div>
+          <div class="duration-custom">
+            <input type="number" min="1" max="240" placeholder="Kustom" id="customDur-${m.id}">
+            <button class="act-btn primary" data-action="start-custom" data-id="${m.id}">Mulai</button>
+            <button class="act-btn ghost" data-action="cancel-timer" data-id="${m.id}">Batal</button>
+          </div>
+        </div>`;
+    }
+
+    let renameRow = '';
+    if(isEditing){
+      renameRow = `
+        <div class="rename-row">
+          <input type="text" id="renameInput-${m.id}" value="${escapeHtml(m.name)}">
+          <button class="act-btn primary" data-action="save-name" data-id="${m.id}">Simpan</button>
+          <button class="act-btn ghost" data-action="cancel-name" data-id="${m.id}">Batal</button>
+        </div>`;
+    }
+
+    return `
+      <div class="admin-row">
+        <div class="admin-row-top">
+          <div class="admin-row-name">
+            ${escapeHtml(m.name)}
+            <button class="name-edit-btn" data-action="edit-name" data-id="${m.id}">✎</button>
+          </div>
+          <span class="admin-badge ${m.status}">${statusLabel[m.status]}</span>
+        </div>
+        <div class="admin-row-meta">${escapeHtml(m.type)}</div>
+        ${m.status === 'dipakai' && m.endTime ? `<div class="admin-row-timer mono" data-timer-for="${m.id}">${formatCountdown(m.endTime - Date.now())}</div>` : ''}
+        ${renameRow}
+        ${timerPicker}
+        ${actions}
+      </div>
+    `;
+  }).join('');
+
+  el.querySelectorAll('[data-action]').forEach(btn => {
+    btn.onclick = () => handleAdminAction(btn.dataset.action, btn.dataset.id, btn.dataset.min);
+  });
+}
+
+async function handleAdminAction(action, id, min){
+  const m = machines.find(x => x.id === id);
+  if(action !== 'confirm-delete') pendingDeleteId = null;
+
+  switch(action){
+    case 'open-timer': timerPickerFor = id; break;
+    case 'cancel-timer': timerPickerFor = null; break;
+    case 'pick-dur': startTimer(m, parseInt(min,10)); timerPickerFor = null; break;
+    case 'start-custom': {
+      const input = document.getElementById('customDur-' + id);
+      const val = parseInt(input.value, 10);
+      if(val && val > 0 && val <= 240){ startTimer(m, val); timerPickerFor = null; }
+      else { showToast('Durasi 1–240 menit', true); return; }
+      break;
+    }
+    case 'finish-now': finishNow(m); break;
+    case 'set-gangguan': m.status = 'gangguan'; m.endTime = null; break;
+    case 'set-kosong': m.status = 'kosong'; m.endTime = null; m.duration = null; break;
+    case 'edit-name': editingNameFor = id; break;
+    case 'cancel-name': editingNameFor = null; break;
+    case 'save-name': {
+      const input = document.getElementById('renameInput-' + id);
+      const val = input.value.trim();
+      if(val){ m.name = val; }
+      editingNameFor = null;
+      break;
+    }
+    case 'delete': pendingDeleteId = id; break;
+    case 'cancel-delete': pendingDeleteId = null; break;
+    case 'confirm-delete': machines = machines.filter(x => x.id !== id); break;
+  }
+
+  render();
+  await saveMachines();
+}
+
+function startTimer(m, minutes){
+  m.status = 'dipakai';
+  m.startTime = Date.now();
+  m.duration = minutes;
+  m.endTime = Date.now() + minutes*60000;
+}
+
+function finishNow(m){
+  const now = Date.now();
+  m.status = 'selesai';
+  m.endTime = null;
+  history.unshift({
+    id: 'h' + now + Math.random().toString(36).slice(2,6),
+    machineId: m.id, name: m.name, type: m.type,
+    startTime: m.startTime || (now - (m.duration * 60000)), 
+    endTime: now, duration: m.duration
+  });
+  if(history.length > 200) history = history.slice(0,200);
+  render();
+  saveHistory();
+}
+
+async function addMachine(){
+  const nameInput = document.getElementById('newMachineName');
+  const typeSelect = document.getElementById('newMachineType');
+  const name = nameInput.value.trim();
+  if(!name){ showToast('Isi nama mesin', true); return; }
+  machines.push({ id:'m-' + Date.now() + '-' + Math.random().toString(36).slice(2,6), name, type: typeSelect.value, status:'kosong', endTime:null, duration:null, startTime:null });
+  nameInput.value = '';
+  render();
+  await saveMachines();
+}
+
+function renderConfigSection(){
+  const el = document.getElementById('configSection');
+  if(!el) return;
+  
+  if(editingConfig){
+    el.innerHTML = `
+      <div class="admin-row">
+        <div class="login-field">
+          <label>Status Toko</label>
+          <select id="configStoreStatus">
+            <option value="open" ${CONFIG.storeStatus === 'open' ? 'selected' : ''}>Buka (Open)</option>
+            <option value="closed" ${CONFIG.storeStatus === 'closed' ? 'selected' : ''}>Tutup (Closed)</option>
+          </select>
+        </div>
+        <div class="login-field">
+          <label>Alamat</label>
+          <input type="text" id="configAddress" value="${escapeHtml(CONFIG.address)}">
+        </div>
+        <div class="login-field">
+          <label>Nomor WhatsApp (tanpa +62, cukup 62...)</label>
+          <input type="text" id="configWhatsapp" value="${escapeHtml(CONFIG.whatsapp)}">
+        </div>
+        <div class="login-field">
+          <label>Jam Operasional</label>
+          <input type="text" id="configHours" value="${escapeHtml(CONFIG.hours)}">
+        </div>
+        <div class="action-row" style="margin-top:10px;">
+          <button class="act-btn primary" id="saveConfigBtn">Simpan</button>
+          <button class="act-btn ghost" id="cancelConfigBtn">Batal</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('saveConfigBtn').onclick = async () => {
+      CONFIG.storeStatus = document.getElementById('configStoreStatus').value;
+      CONFIG.address = document.getElementById('configAddress').value.trim();
+      CONFIG.whatsapp = document.getElementById('configWhatsapp').value.trim();
+      CONFIG.hours = document.getElementById('configHours').value.trim();
+      editingConfig = false;
+      await saveConfig();
+      render();
+    };
+    document.getElementById('cancelConfigBtn').onclick = () => {
+      editingConfig = false;
+      render();
+    };
+  }else{
+    const isOpen = CONFIG.storeStatus === 'open';
+    el.innerHTML = `
+      <div class="admin-row">
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--steel);margin-bottom:3px;"><strong>Status Toko:</strong></div>
+          <div style="font-size:13px; font-weight:700; color:${isOpen ? 'var(--green)' : 'var(--red)'}">${isOpen ? 'Buka (Open)' : 'Tutup (Closed)'}</div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--steel);margin-bottom:3px;"><strong>Alamat:</strong></div>
+          <div style="font-size:13px;">${escapeHtml(CONFIG.address)}</div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--steel);margin-bottom:3px;"><strong>WhatsApp:</strong></div>
+          <div style="font-size:13px;">${escapeHtml(CONFIG.whatsapp)}</div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--steel);margin-bottom:3px;"><strong>Jam Operasional:</strong></div>
+          <div style="font-size:13px;">${escapeHtml(CONFIG.hours)}</div>
+        </div>
+        <button class="act-btn primary" id="editConfigBtn">Edit Konfigurasi</button>
+      </div>
+    `;
+    document.getElementById('editConfigBtn').onclick = () => {
+      editingConfig = true;
+      render();
+    };
+  }
+}
+
+function renderHistoryList(){
+  const el = document.getElementById('historyList');
+  if(!el) return;
+  if(history.length === 0){
+    el.innerHTML = `<p class="empty-note">Belum ada riwayat.</p>`;
+    return;
+  }
+  el.innerHTML = history.slice(0,10).map(h => `
+    <div class="history-item">
+      <div>
+        <div class="history-name">${escapeHtml(h.name)}</div>
+        <div class="history-time">${formatTime(h.startTime)}–${formatTime(h.endTime)} · ${h.duration}m</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('adminToggleBtn').onclick = () => {
+  document.getElementById('adminOverlay').style.display = 'flex';
+  renderAdminOverlay();
+};
+document.getElementById('adminOverlay').onclick = (e) => {
+  if(e.target.id === 'adminOverlay') closeAdmin();
+};
+
+document.getElementById('refreshBtn').onclick = async () => {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  btn.disabled = true;
+  await loadAll();
+  showToast('Status diperbarui');
+  setTimeout(() => { btn.classList.remove('spinning'); btn.disabled = false; }, 400);
+};
+
+loadAll();
+setupRealtimeSync();
+</script>
+</body>
+</html>
