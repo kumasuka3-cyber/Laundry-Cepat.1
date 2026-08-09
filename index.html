@@ -393,14 +393,15 @@
 
       create policy "public read" on laundry_kv
         for select using (true);
-      create policy "public write" on laundry_kv
-        for insert with check (true);
-      create policy "public update" on laundry_kv
-        for update using (true);
+      create policy "authenticated write" on laundry_kv
+        for insert to authenticated with check (true);
+      create policy "authenticated update" on laundry_kv
+        for update to authenticated using (true);
 
-      -- Catatan: policy di atas mengizinkan siapa saja (anon key) baca & tulis.
-      -- Cukup aman untuk kasus ini karena akses admin tetap dikunci PIN di aplikasi,
-      -- tapi kalau mau lebih ketat, bisa disesuaikan lagi nanti.
+      -- Catatan: siapa saja bisa BACA data (biar status mesin bisa dilihat
+      -- publik tanpa login), tapi hanya user yang sudah login lewat
+      -- Supabase Auth yang boleh MENULIS/MENGUBAH data. Buat akun admin di
+      -- Authentication > Users, lalu isi ADMIN_EMAIL di bawah ini.
 
    3. Buka Project Settings > API, salin "Project URL" dan "anon public" key,
       lalu isi dua variabel di bawah ini.
@@ -628,6 +629,8 @@ function showToast(message, isWarning){
 /* ====== ANIMASI GELEMBUNG BACKGROUND - ENHANCED ====== */
 function createBgBubbles() {
   const container = document.getElementById('bgBubbles');
+  if(!container) return;
+  container.innerHTML = ''; // bersihkan gelembung lama dulu, supaya tidak numpuk kalau dipanggil ulang (mis. klik Refresh)
   const isMobile = window.innerWidth < 640;
   const bubbleCount = isMobile ? 8 : 14;
   for (let i = 0; i < bubbleCount; i++) {
