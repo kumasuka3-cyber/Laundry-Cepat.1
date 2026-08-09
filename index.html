@@ -457,15 +457,13 @@ function setupAuthListener(){
 }
 
 async function doLogin(){
-  const emailInp = document.getElementById('loginEmail');
   const passInp = document.getElementById('loginPass');
   const btn = document.getElementById('loginBtn');
   const err = document.getElementById('loginError');
-  const email = emailInp.value.trim();
   const pass = passInp.value;
 
-  if(!email || !pass){
-    err.textContent = 'Isi email dan password.';
+  if(!pass){
+    err.textContent = 'Isi password.';
     return;
   }
   if(!sb){
@@ -477,7 +475,7 @@ async function doLogin(){
   btn.textContent = 'Memproses...';
   err.textContent = '';
 
-  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  const { error } = await sb.auth.signInWithPassword({ email: ADMIN_EMAIL, password: pass });
 
   if(error){
     btn.disabled = false;
@@ -517,6 +515,7 @@ const DEFAULT_CONFIG = {
   hours: 'Setiap hari, 07.00 – 21.00',
   storeStatus: 'open' // 'open' or 'closed'
 };
+const ADMIN_EMAIL = 'kumasuka3@gmail.com';
 const MACHINES_KEY = 'laundry-cepat:machines';
 const HISTORY_KEY = 'laundry-cepat:history';
 const CONFIG_KEY = 'laundry-cepat:config';
@@ -868,10 +867,6 @@ function renderAdminOverlay(){
         <button class="close-btn" id="closeAdminBtn">✕</button>
       </div>
       <div class="login-field">
-        <label>Email Admin</label>
-        <input type="email" id="loginEmail" placeholder="email@contoh.com" autocomplete="username">
-      </div>
-      <div class="login-field">
         <label>Password</label>
         <input type="password" id="loginPass" placeholder="Masukkan password" autocomplete="current-password">
       </div>
@@ -882,7 +877,6 @@ function renderAdminOverlay(){
     document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
     document.getElementById('loginBtn').addEventListener('click', doLogin);
     panel.querySelector('#loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
-    panel.querySelector('#loginEmail').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
     return;
   }
 
