@@ -435,6 +435,66 @@ window.storage = {
   }
 };
 
+/* ====== AUTH (Supabase Auth) ======
+   Login admin sekarang divalidasi oleh Supabase, bukan password
+   yang ditulis di kode. Akses tulis ke database (insert/update)
+   juga sudah dikunci lewat RLS policy supaya hanya user yang
+   sudah login (authenticated) yang bisa mengubahnya. */
+async function checkAuthSession(){
+  if(!sb) { authChecked = true; return; }
+  const { data } = await sb.auth.getSession();
+  isAdmin = !!(data && data.session);
+  authChecked = true;
+  render();
+}
+
+function setupAuthListener(){
+  if(!sb) return;
+  sb.auth.onAuthStateChange((_event, session) => {
+    isAdmin = !!session;
+    render();
+  });
+}
+
+async function doLogin(){
+  const emailInp = document.getElementById('loginEmail');
+  const passInp = document.getElementById('loginPass');
+  const btn = document.getElementById('loginBtn');
+  const err = document.getElementById('loginError');
+  const email = emailInp.value.trim();
+  const pass = passInp.value;
+
+  if(!email || !pass){
+    err.textContent = 'Isi email dan password.';
+    return;
+  }
+  if(!sb){
+    err.textContent = 'Supabase belum dikonfigurasi.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Memproses...';
+  err.textContent = '';
+
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+
+  if(error){
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+    err.textContent = 'Email atau password salah.';
+    return;
+  }
+  isAdmin = true;
+  render();
+}
+
+async function doLogout(){
+  if(sb) await sb.auth.signOut();
+  isAdmin = false;
+  render();
+}
+
 /* ====== SINKRONISASI REALTIME ANTAR-DEVICE ======
    Kalau ada device lain (mis. admin lain) mengubah data, halaman ini
    otomatis memuat ulang data terbaru tanpa perlu refresh manual. */
@@ -457,8 +517,6 @@ const DEFAULT_CONFIG = {
   hours: 'Setiap hari, 07.00 – 21.00',
   storeStatus: 'open' // 'open' or 'closed'
 };
-const ADMIN_PASS = 'Xzam999';
-
 const MACHINES_KEY = 'laundry-cepat:machines';
 const HISTORY_KEY = 'laundry-cepat:history';
 const CONFIG_KEY = 'laundry-cepat:config';
@@ -468,8 +526,7 @@ let CONFIG = { ...DEFAULT_CONFIG };
 let machines = [];
 let history = [];
 let isAdmin = false;
-let failedAttempts = 0;
-let lockoutUntil = 0;
+let authChecked = false;
 let timerPickerFor = null;
 let editingNameFor = null;
 let pendingDeleteId = null;
@@ -507,6 +564,25 @@ async function loadAll(){
   render();
   startTicker();
   createBgBubbles();
+}
+
+async function pollAll(){
+  try{
+    const res = await window.storage.get(CONFIG_KEY);
+    if(res && res.value) CONFIG = { ...DEFAULT_CONFIG, ...JSON.parse(res.value) };
+  }catch(e){}
+  try{
+    const res = await window.storage.get(MACHINES_KEY);
+    if(res && res.value) machines = JSON.parse(res.value);
+  }catch(e){}
+  try{
+    const res = await window.storage.get(HISTORY_KEY);
+    if(res && res.value) history = JSON.parse(res.value);
+  }catch(e){}
+  machines.forEach(m => {
+    if(m.status === 'dipakai' && !m.startTime) m.startTime = Date.now();
+  });
+  render();
 }
 
 async function saveMachines(){
@@ -698,35 +774,6 @@ function updateTimersOnly(){
       el.textContent = formatCountdown(m.endTime - Date.now());
     }
   });
-
-  if(!isAdmin && lockoutUntil > Date.now()){
-    const now = Date.now();
-    const remaining = Math.ceil((lockoutUntil - now) / 1000);
-    const btn = document.getElementById('loginBtn');
-    const inp = document.getElementById('loginPass');
-    const err = document.getElementById('loginError');
-    if(btn){
-      btn.disabled = true;
-      btn.textContent = `Tunggu ${remaining}s`;
-      btn.style.background = 'var(--steel)';
-      btn.style.cursor = 'not-allowed';
-    }
-    if(inp) inp.disabled = true;
-    if(err) err.textContent = `Terlalu banyak percobaan. Tunggu ${remaining} detik.`;
-  } else if(!isAdmin && lockoutUntil > 0 && Date.now() >= lockoutUntil){
-    const btn = document.getElementById('loginBtn');
-    const inp = document.getElementById('loginPass');
-    const err = document.getElementById('loginError');
-    if(btn && btn.disabled){
-      btn.disabled = false;
-      btn.textContent = 'Masuk';
-      btn.style.background = 'var(--blue)';
-      btn.style.cursor = 'pointer';
-      if(inp) inp.disabled = false;
-      if(err) err.textContent = '';
-      lockoutUntil = 0;
-    }
-  }
 }
 
 /* ====== RENDER ====== */
@@ -804,28 +851,38 @@ function renderContact(){
 function renderAdminOverlay(){
   const panel = document.getElementById('adminPanel');
   if(!isAdmin){
-    const now = Date.now();
-    const isLocked = now < lockoutUntil;
-    const remaining = isLocked ? Math.ceil((lockoutUntil - now) / 1000) : 0;
-    
+    if(!authChecked){
+      panel.innerHTML = `
+        <div class="admin-header">
+          <h2>Masuk Admin</h2>
+          <button class="close-btn" id="closeAdminBtn">✕</button>
+        </div>
+        <p class="login-note">Memuat...</p>
+      `;
+      document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
+      return;
+    }
     panel.innerHTML = `
       <div class="admin-header">
         <h2>Masuk Admin</h2>
         <button class="close-btn" id="closeAdminBtn">✕</button>
       </div>
       <div class="login-field">
-        <label>Password Admin</label>
-        <input type="password" id="loginPass" placeholder="Masukkan password" autocomplete="current-password" ${isLocked ? 'disabled' : ''}>
+        <label>Email Admin</label>
+        <input type="email" id="loginEmail" placeholder="email@contoh.com" autocomplete="username">
       </div>
-      <button class="login-btn" id="loginBtn" ${isLocked ? 'disabled' : ''} style="${isLocked ? 'background:var(--steel);cursor:not-allowed;' : ''}">
-        ${isLocked ? `Tunggu ${remaining}s` : 'Masuk'}
-      </button>
-      <div class="login-error" id="loginError">${isLocked ? `Terlalu banyak percobaan. Tunggu ${remaining} detik.` : ''}</div>
+      <div class="login-field">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="Masukkan password" autocomplete="current-password">
+      </div>
+      <button class="login-btn" id="loginBtn">Masuk</button>
+      <div class="login-error" id="loginError"></div>
       <p class="login-note">Halaman ini khusus pemilik/pengelola Laundry Cepat untuk mengubah status mesin dan toko.</p>
     `;
     document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
     document.getElementById('loginBtn').addEventListener('click', doLogin);
     panel.querySelector('#loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+    panel.querySelector('#loginEmail').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
     return;
   }
 
@@ -871,38 +928,12 @@ function renderAdminOverlay(){
   `;
 
   document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
-  document.getElementById('logoutBtn').addEventListener('click', () => { isAdmin = false; render(); });
+  document.getElementById('logoutBtn').addEventListener('click', doLogout);
   document.getElementById('addMachineBtn').addEventListener('click', addMachine);
 
   renderAdminMachineList();
   renderConfigSection();
   renderHistoryList();
-}
-
-function doLogin(){
-  const now = Date.now();
-  if(now < lockoutUntil){
-    const remaining = Math.ceil((lockoutUntil - now) / 1000);
-    document.getElementById('loginError').textContent = `Terlalu banyak percobaan. Tunggu ${remaining} detik.`;
-    return;
-  }
-
-  const pass = document.getElementById('loginPass').value;
-  if(pass === ADMIN_PASS){
-    isAdmin = true;
-    failedAttempts = 0;
-    lockoutUntil = 0;
-    render();
-  }else{
-    failedAttempts++;
-    if(failedAttempts % 5 === 0){
-      const waitTime = (failedAttempts / 5) * 15;
-      lockoutUntil = Date.now() + (waitTime * 1000);
-      renderAdminOverlay();
-    }else{
-      document.getElementById('loginError').textContent = `Password salah. (${failedAttempts % 5}/5)`;
-    }
-  }
 }
 
 function closeAdmin(){
@@ -1176,6 +1207,9 @@ document.getElementById('refreshBtn').onclick = async () => {
 
 loadAll();
 setupRealtimeSync();
+checkAuthSession();
+setupAuthListener();
+setInterval(pollAll, 6000);
 </script>
 </body>
 </html>
