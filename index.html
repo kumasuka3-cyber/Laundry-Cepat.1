@@ -581,7 +581,15 @@ async function pollAll(){
   machines.forEach(m => {
     if(m.status === 'dipakai' && !m.startTime) m.startTime = Date.now();
   });
-  render();
+  // Saat overlay admin sedang terbuka, jangan render ulang panel-nya —
+  // supaya input yang sedang diketik (password, nama mesin, dll) tidak
+  // ke-reset oleh polling ini. Bagian publik (grid mesin, status toko)
+  // tetap diperbarui seperti biasa.
+  renderStoreBadges();
+  renderSummary();
+  renderGrid('cuciGrid', machines.filter(m => m.type === 'Cuci'));
+  renderGrid('keringGrid', machines.filter(m => m.type === 'Kering'));
+  renderContact();
 }
 
 async function saveMachines(){
@@ -620,7 +628,8 @@ function showToast(message, isWarning){
 /* ====== ANIMASI GELEMBUNG BACKGROUND - ENHANCED ====== */
 function createBgBubbles() {
   const container = document.getElementById('bgBubbles');
-  const bubbleCount = 25;
+  const isMobile = window.innerWidth < 640;
+  const bubbleCount = isMobile ? 8 : 14;
   for (let i = 0; i < bubbleCount; i++) {
     addBubble(container);
   }
@@ -776,13 +785,32 @@ function updateTimersOnly(){
 }
 
 /* ====== RENDER ====== */
+function isTypingInAdminForm(){
+  const el = document.activeElement;
+  if(!el) return false;
+  const tag = el.tagName;
+  if(tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+  const panel = document.getElementById('adminPanel');
+  return !!(panel && panel.contains(el));
+}
+
 function render(){
+  renderPublic();
+  // Kalau pengguna sedang mengetik di dalam form admin (misal: password,
+  // nama mesin, alamat), jangan render ulang panel admin — supaya teks
+  // yang sedang diketik tidak ke-reset di tengah jalan. Bagian publik
+  // tetap selalu diperbarui seperti biasa.
+  if(!isTypingInAdminForm()){
+    renderAdminOverlay();
+  }
+}
+
+function renderPublic(){
   renderStoreBadges();
   renderSummary();
   renderGrid('cuciGrid', machines.filter(m => m.type === 'Cuci'));
   renderGrid('keringGrid', machines.filter(m => m.type === 'Kering'));
   renderContact();
-  renderAdminOverlay();
 }
 
 function renderStoreBadges(){
